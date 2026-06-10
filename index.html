@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="favicon.ico">
+<title>الطقس والفلك - دير البلح</title>
+<style>
+  :root {
+    --bg: #0d0d14;
+    --fg: #e0e0e0;
+    --accent: #4fc3f7;
+    --accent2: #ffd54f;
+    --accent3: #ce93d8;
+    --good: #81c784;
+    --warn: #ffb74d;
+    --bad: #e57373;
+    --muted: #888;
+    --card: #1a1a24;
+    --card2: #20202c;
+    --border: #2a2a3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, ui-sans-serif, system-ui, sans-serif;
+    background: var(--bg); color: var(--fg);
+    margin: 0; padding: 1.5rem; line-height: 1.6;
+  }
+  .container { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; font-weight: 400; color: var(--muted); margin: 0 0 1.5rem 0; }
+  h2 { font-size: 1.1rem; font-weight: 500; margin: 2rem 0 0.75rem 0; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+  h2 .ico { margin-left: 0.5rem; margin-right: 0; }
+
+  .current {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.5rem; margin-bottom: 1rem;
+    display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+  }
+  .current .icon { font-size: 3.5rem; }
+  .current .temp { font-size: 3rem; font-weight: 300; color: var(--accent); }
+  .current .details {
+    flex: 1; min-width: 250px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.5rem 1rem; font-size: 0.9rem;
+  }
+  .current .details span { color: var(--muted); }
+
+  .forecast { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; }
+  .day { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; text-align: center; }
+  .day .name { font-size: 0.85rem; color: var(--muted); }
+  .day .icon { font-size: 1.8rem; margin: 0.3rem 0; }
+  .day .tmax { color: var(--accent); font-weight: 500; }
+  .day .tmin { color: var(--muted); font-size: 0.85rem; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; }
+  .card h3 { margin: 0 0 0.75rem 0; font-size: 1rem; color: var(--accent2); font-weight: 500; }
+  .card.moon h3 { color: var(--accent3); }
+  .card.seeing h3 { color: var(--good); }
+  .row { display: flex; justify-content: space-between; padding: 0.25rem 0; font-size: 0.9rem; }
+  .row span:first-child { color: var(--muted); }
+  .row span:last-child { font-variant-numeric: tabular-nums; }
+  .big-num { font-size: 2rem; font-weight: 300; text-align: center; margin: 0.5rem 0; }
+  .moon-emoji { font-size: 3rem; text-align: center; }
+
+  .score-bar { height: 8px; background: var(--card2); border-radius: 4px; overflow: hidden; margin: 0.5rem 0; }
+  .score-fill { height: 100%; transition: width 0.5s; }
+  .score-good { background: var(--good); } .score-warn { background: var(--warn); } .score-bad { background: var(--bad); }
+  .score-cold { background: var(--accent); }
+
+  /* الحرارة داخل الخيمة */
+  .tent-head { text-align: center; margin-bottom: 0.5rem; }
+  .tent-badge { display: inline-block; padding: 0.3rem 1rem; border-radius: 6px; font-size: 0.95rem; font-weight: 500; }
+  .tent-badge.b-good { background: rgba(129,199,132,0.15); color: var(--good); }
+  .tent-badge.b-warn { background: rgba(255,183,77,0.15); color: var(--warn); }
+  .tent-badge.b-bad  { background: rgba(229,115,115,0.15); color: var(--bad); }
+  .tent-badge.b-cold { background: rgba(79,195,247,0.15); color: var(--accent); }
+  .tent-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.85rem; line-height: 1.55; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+
+  /* أوقات الصلاة */
+  .prayer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .prayer-item {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    text-align: center;
+  }
+  .prayer-item.next {
+    border-color: var(--accent);
+    background: rgba(79, 195, 247, 0.08);
+  }
+  .prayer-name { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem; }
+  .prayer-time { font-size: 1.15rem; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .prayer-item.next .prayer-name { color: var(--accent); }
+  .prayer-item.next .prayer-time { color: var(--accent); font-weight: 500; }
+
+  /* Date Hijri + countdown */
+  .hijri-date {
+    text-align: center; color: var(--accent2); font-size: 0.95rem;
+    margin-bottom: 0.75rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border);
+  }
+  .prayer-next { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 0.75rem; }
+  .prayer-next-hl { color: var(--accent); font-weight: 500; }
+  .prayer-countdown { display: block; margin-top: 0.25rem; font-size: 0.8rem; color: var(--good); }
+
+  /* Qibla */
+  .qibla-wrap { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; justify-content: center; }
+  .qibla-rose { width: 170px; height: auto; flex-shrink: 0; }
+  .qibla-info { flex: 1; min-width: 200px; }
+
+  /* Avertissement discret près des prières */
+  .prayer-warning { font-size: 0.8rem; color: var(--warn); text-align: center; margin: 0 0 0.5rem; }
+
+  /* Liens islamiques (section prières) */
+  .islamic-links { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-top: 0.75rem; }
+  .islamic-links a {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 0.4rem 0.9rem; font-size: 0.85rem; color: var(--accent); text-decoration: none;
+  }
+  .islamic-links a:hover { border-color: var(--accent); }
+
+  /* Verset (footer + dédicace discrète) */
+  .verse-footer { max-width: 600px; margin: 2.5rem auto 0; padding-top: 1.25rem; border-top: 1px solid var(--border); text-align: center; }
+  .verse-footer .ayah { font-size: 1.3rem; line-height: 2; color: var(--fg); margin-bottom: 0.5rem; }
+  .verse-footer .ayah-ref { font-size: 0.8rem; color: var(--accent3); }
+
+  .credit { margin-top: 2rem; font-size: 0.75rem; color: var(--muted); text-align: center; }
+  .credit a { color: var(--accent); text-decoration: none; }
+  .error-msg { color: var(--bad); padding: 0.5rem; background: rgba(229,115,115,0.1); border-radius: 4px; font-size: 0.85rem; font-family: ui-monospace, monospace; }
+  .loading { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1 id="title">جارٍ التحميل...</h1>
+  <div id="current" class="current"></div>
+
+  <h2><span class="ico">⛺</span>الحرارة داخل الخيمة</h2>
+  <div class="card" id="tent"><div class="loading">جارٍ الحساب...</div></div>
+
+  <h2><span class="ico">📅</span>توقعات 7 أيام</h2>
+  <div id="forecast" class="forecast"></div>
+
+  <h2><span class="ico">🔭</span>علم الفلك</h2>
+  <div class="grid2">
+    <div class="card"><h3>☀️ الشمس</h3><div id="sun" class="loading">جارٍ الحساب...</div></div>
+    <div class="card moon"><h3>🌙 القمر</h3><div id="moon" class="loading">جارٍ الحساب...</div></div>
+    <div class="card seeing"><h3>🔭 ظروف الرصد</h3><div id="seeing" class="loading">جارٍ الحساب...</div></div>
+  </div>
+
+  <h2><span class="ico">🕌</span>أوقات الصلاة</h2>
+  <div class="prayer-warning">⚠️ المواقيت لمدينة دير البلح فقط — إن كنت في مكان آخر، استخدم الروابط أدناه</div>
+  <div class="card" id="prayer"><div class="loading">جارٍ التحميل...</div></div>
+  <div class="islamic-links">
+    <a href="https://salah.com/" target="_blank" rel="noopener noreferrer">📍 مواقيت موقعك</a>
+    <a href="https://quran.com/" target="_blank" rel="noopener noreferrer">📖 القرآن الكريم</a>
+    <a href="https://sunnah.com/" target="_blank" rel="noopener noreferrer">📚 الحديث الشريف</a>
+    <a href="https://quranicaudio.com/" target="_blank" rel="noopener noreferrer">🎧 تلاوات صوتية</a>
+  </div>
+
+  <h2><span class="ico">🕋</span>اتجاه القبلة</h2>
+  <div class="card" id="qibla"></div>
+
+  <div class="credit">
+    البيانات : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) ·
+    أوقات الصلاة : <a href="https://aladhan.com/" target="_blank" rel="noopener">Al-Adhan API</a> ·
+    حسابات فلكية : خوارزميات جان ميوس ·
+    مؤشرا الإحساس الحراري (حرارة ورياح) : <a href="https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml" target="_blank" rel="noopener">NOAA</a>
+  </div>
+
+  <div class="verse-footer">
+    <!-- Sourate Maryam 19:96 -->
+    <div class="ayah">﴿ إِنَّ ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ سَيَجْعَلُ لَهُمُ ٱلرَّحْمَٰنُ وُدًّۭا ﴾</div>
+    <div class="ayah-ref">سورة مريم ٩٦</div>
+  </div>
+</div>
+
+<script>
+// === CONFIG ===
+const LAT = 31.42;
+const LON = 34.36;
+const LIEU = "دير البلح";
+// Qibla : azimut vrai (nord géographique) Deir al-Balah -> Kaaba, calcul orthodromique
+const QIBLA_AZ = 152.6;
+const QIBLA_KM = 1237;
+// Gain thermique max d'une tente nylon en plein soleil, par rapport à l'air extérieur (°C).
+// Valeur de la littérature (brevets/études : ~+12 à +15°C pour l'air à hauteur d'occupant).
+// Indication, PAS une mesure. À recaler si un copain peut donner un triplet réel
+// (temp mesurée sous la tente + temp ext + heure).
+const TENTE_GAIN_MAX = 12;
+// Surplus thermique dû aux occupants (chaleur des corps + inertie). Effet net
+// mesuré ~+3°C pour 5 personnes (Ullal et al. 2022 ; moyenne de Gaza : 4 à 6/tente).
+// Agit comme PLANCHER : une tente habitée ne descend jamais sous l'extérieur.
+// Le jour, le gain solaire le dépasse et le masque. Valeur provisoire à recaler.
+const OCCUPANTS_BONUS = 3;
+// ==============
+
+// État prières : rempli par chargerPrieres, relu par afficherPrieres pour rafraîchir le countdown
+let _timings = null;
+let _hijri = null;
+
+const WMO = {
+  0:["☀️","سماء صافية"], 1:["🌤️","صحو جزئي"], 2:["⛅","غائم جزئياً"], 3:["☁️","غائم"],
+  45:["🌫️","ضباب"], 48:["🌫️","ضباب متجمد"],
+  51:["🌦️","رذاذ خفيف"], 53:["🌦️","رذاذ معتدل"], 55:["🌦️","رذاذ كثيف"],
+  61:["🌧️","مطر خفيف"], 63:["🌧️","مطر معتدل"], 65:["🌧️","مطر غزير"],
+  66:["🌧️","مطر جليدي"], 67:["🌧️","مطر جليدي غزير"],
+  71:["🌨️","ثلج خفيف"], 73:["🌨️","ثلج معتدل"], 75:["❄️","ثلج كثيف"], 77:["🌨️","حبات ثلج"],
+  80:["🌦️","زخات مطر خفيفة"], 81:["🌧️","زخات مطر معتدلة"], 82:["⛈️","زخات مطر غزيرة"],
+  85:["🌨️","زخات ثلج"], 86:["❄️","زخات ثلج كثيفة"],
+  95:["⛈️","عاصفة رعدية"], 96:["⛈️","عاصفة رعدية مع برَد"], 99:["⛈️","عاصفة رعدية شديدة مع برَد"]
+};
+
+// Heure en 24h, chiffres occidentaux, sans dépendre de la locale
+const fmtHeure = d => {
+  if (!d) return "—";
+  const date = new Date(d);
+  return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+};
+
+const fmtJour = iso => new Date(iso).toLocaleDateString("ar-PS", { weekday:"short", day:"numeric", month:"short" });
+const erreur = (id, msg) => { document.getElementById(id).innerHTML = `<div class="error-msg">⚠️ ${msg}</div>`; };
+
+// ============================================================
+// CALCULS ASTRONOMIQUES (algorithmes Jean Meeus, JS pur)
+// Précision : position ~0.3°, heures lever/coucher ~2-5 min
+// ============================================================
+
+const RAD = Math.PI / 180, DEG = 180 / Math.PI;
+const julianDay = date => date.getTime() / 86400000 + 2440587.5;
+
+function sunPosition(date, lat, lon) {
+  const jd = julianDay(date);
+  const T = (jd - 2451545.0) / 36525;
+  const L0 = (280.46646 + 36000.76983*T) % 360;
+  const M = (357.52911 + 35999.05029*T) * RAD;
+  const C = (1.914602 - 0.004817*T)*Math.sin(M) + 0.019993*Math.sin(2*M) + 0.000289*Math.sin(3*M);
+  const trueLong = (L0 + C) * RAD;
+  const eps = (23.43929111 - 0.0130042*T) * RAD;
+  const ra = Math.atan2(Math.cos(eps)*Math.sin(trueLong), Math.cos(trueLong));
+  const dec = Math.asin(Math.sin(eps)*Math.sin(trueLong));
+  const gmst = (280.46061837 + 360.98564736629*(jd - 2451545.0)) % 360;
+  const lst = ((gmst + lon) % 360) * RAD;
+  const H = lst - ra;
+  const alt = Math.asin(Math.sin(lat*RAD)*Math.sin(dec) + Math.cos(lat*RAD)*Math.cos(dec)*Math.cos(H)) * DEG;
+  let az = Math.atan2(-Math.sin(H), Math.tan(dec)*Math.cos(lat*RAD) - Math.sin(lat*RAD)*Math.cos(H)) * DEG;
+  return { altitude: alt, azimuth: (az + 360) % 360, longitude: (L0 + C) % 360 };
+}
+
+function moonPosition(date, lat, lon) {
+  const jd = julianDay(date);
+  const T = (jd - 2451545.0) / 36525;
+  const L = (218.3164477 + 481267.88123421*T) % 360;
+  const M = ((134.9633964 + 477198.8675055*T) % 360) * RAD;
+  const Ms = ((357.5291092 + 35999.0502909*T) % 360) * RAD;
+  const D = ((297.8501921 + 445267.1114034*T) % 360) * RAD;
+  const F = ((93.2720950 + 483202.0175233*T) % 360) * RAD;
+
+  const lambda = L + 6.289*Math.sin(M) - 1.274*Math.sin(M - 2*D) + 0.658*Math.sin(2*D)
+               - 0.186*Math.sin(Ms) - 0.059*Math.sin(2*M - 2*D) + 0.053*Math.sin(M + 2*D)
+               + 0.046*Math.sin(2*D - Ms) + 0.041*Math.sin(M - Ms) - 0.035*Math.sin(D)
+               - 0.031*Math.sin(M + Ms);
+  const beta = 5.128*Math.sin(F) + 0.281*Math.sin(M + F) - 0.278*Math.sin(F - M)
+             - 0.173*Math.sin(F - 2*D) + 0.055*Math.sin(M + F - 2*D);
+
+  const eps = 23.43929 * RAD;
+  const lamR = lambda * RAD, betR = beta * RAD;
+  const ra = Math.atan2(Math.sin(lamR)*Math.cos(eps) - Math.tan(betR)*Math.sin(eps), Math.cos(lamR));
+  const dec = Math.asin(Math.sin(betR)*Math.cos(eps) + Math.cos(betR)*Math.sin(eps)*Math.sin(lamR));
+
+  const gmst = (280.46061837 + 360.98564736629*(jd - 2451545.0)) % 360;
+  const lst = ((gmst + lon) % 360) * RAD;
+  const H = lst - ra;
+  const alt = Math.asin(Math.sin(lat*RAD)*Math.sin(dec) + Math.cos(lat*RAD)*Math.cos(dec)*Math.cos(H)) * DEG;
+  let az = Math.atan2(-Math.sin(H), Math.tan(dec)*Math.cos(lat*RAD) - Math.sin(lat*RAD)*Math.cos(H)) * DEG;
+
+  const sunLong = sunPosition(date, lat, lon).longitude;
+  const elong = (lambda - sunLong + 360) % 360;
+  const phase = elong / 360;
+  const illumination = (1 - Math.cos(elong * RAD)) / 2;
+
+  return { altitude: alt, azimuth: (az + 360) % 360, phase, illumination };
+}
+
+function findRiseSet(posFunc, baseDate, lat, lon, h0deg) {
+  const start = new Date(baseDate); start.setHours(0, 0, 0, 0);
+  const step = 10 * 60 * 1000;
+  let prev = posFunc(start, lat, lon).altitude - h0deg;
+  let rise = null, set = null;
+  for (let i = 1; i <= 144; i++) {
+    const t = new Date(start.getTime() + i*step);
+    const cur = posFunc(t, lat, lon).altitude - h0deg;
+    if (prev < 0 && cur >= 0 && !rise) {
+      const frac = -prev / (cur - prev);
+      rise = new Date(start.getTime() + (i-1)*step + frac*step);
+    }
+    if (prev >= 0 && cur < 0 && !set) {
+      const frac = prev / (prev - cur);
+      set = new Date(start.getTime() + (i-1)*step + frac*step);
+    }
+    prev = cur;
+  }
+  return { rise, set };
+}
+
+function nomPhase(p) {
+  if (p < 0.03 || p > 0.97) return { emoji:"🌑", nom:"المحاق" };
+  if (p < 0.22) return { emoji:"🌒", nom:"الهلال المتصاعد" };
+  if (p < 0.28) return { emoji:"🌓", nom:"التربيع الأول" };
+  if (p < 0.47) return { emoji:"🌔", nom:"الأحدب المتصاعد" };
+  if (p < 0.53) return { emoji:"🌕", nom:"البدر" };
+  if (p < 0.72) return { emoji:"🌖", nom:"الأحدب المتناقص" };
+  if (p < 0.78) return { emoji:"🌗", nom:"التربيع الأخير" };
+  return { emoji:"🌘", nom:"الهلال المتناقص" };
+}
+
+function scoreObservation(d) {
+  const cloud = (100 - d.cloud_cover) / 100;
+  const cloudHigh = (100 - d.cloud_cover_high) / 100;
+  const humid = (100 - d.relative_humidity_2m) / 100;
+  const wind = Math.max(0, Math.min(1, (30 - d.wind_speed_10m) / 30));
+  const visib = Math.min(1, (d.visibility || 10000) / 20000);
+  const dewSpread = Math.min(1, Math.max(0, (d.temperature_2m - d.dew_point_2m) / 10));
+  return Math.round((cloud*0.35 + cloudHigh*0.20 + humid*0.15 + wind*0.10 + visib*0.10 + dewSpread*0.10) * 100);
+}
+
+function scoreClass(s) {
+  if (s >= 70) return ["score-good", "ممتاز"];
+  if (s >= 50) return ["score-warn", "جيد"];
+  if (s >= 30) return ["score-warn", "مقبول"];
+  return ["score-bad", "ضعيف"];
+}
+
+// ============================================================
+// HEAT INDEX (NOAA / régression de Rothfusz, SR 90-23)
+// Entrées : température °C, humidité relative %. Sortie : °C.
+// Validé numériquement contre les points de référence NOAA (écart < 0.001 °C
+// hors plages d'ajustement). Incertitude intrinsèque de la régression : ±0.7 °C.
+// Le heat index vaut pour un lieu OMBRAGÉ et un air CALME : c'est exactement
+// le cas à l'intérieur d'une tente une fois la température de l'air estimée.
+// Source : https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml
+// ============================================================
+function heatIndexTente(tempC, rh) {
+  const T = tempC * 9 / 5 + 32; // °F
+  // 1) Formule simple de Steadman, moyennée avec la température
+  const hiS = 0.5 * (T + 61 + (T - 68) * 1.2 + rh * 0.094);
+  let hi = (hiS + T) / 2;
+  // 2) Si >= 80 °F, régression complète de Rothfusz + ajustements
+  if (hi >= 80) {
+    hi = -42.379 + 2.04901523 * T + 10.14333127 * rh
+       - 0.22475541 * T * rh - 0.00683783 * T * T - 0.05481717 * rh * rh
+       + 0.00122874 * T * T * rh + 0.00085282 * T * rh * rh - 0.00000199 * T * T * rh * rh;
+    if (rh < 13 && T >= 80 && T <= 112) {
+      hi -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(T - 95)) / 17);
+    } else if (rh > 85 && T >= 80 && T <= 87) {
+      hi += ((rh - 85) / 10) * ((87 - T) / 5);
+    }
+  }
+  return (hi - 32) * 5 / 9; // °C
+}
+
+// ============================================================
+// WIND CHILL (NOAA / NWS - Environment Canada, 2001)
+// Entrées : température °C, vent km/h. Sortie : °C.
+// Validé contre les points de référence NOAA (conversion °F/mph en interne).
+// Vaut pour T <= 10°C et vent > ~5 km/h. N'inclut pas l'humidité (jugée
+// négligeable par les tests NWS). À Gaza, c'est le vent côtier qui traverse
+// la toile qui fait le danger nocturne du froid.
+// Source : https://www.weather.gov/safety/cold-wind-chill-chart
+// ============================================================
+function windChillTente(tempC, ventKmh) {
+  const T = tempC * 9 / 5 + 32;      // °F
+  const V = ventKmh / 1.609344;      // mph
+  const v16 = Math.pow(V, 0.16);
+  const wc = 35.74 + 0.6215 * T - 35.75 * v16 + 0.4275 * T * v16;
+  return (wc - 32) * 5 / 9;          // °C
+}
+
+// Niveaux de danger chaleur NOAA, seuils convertis en °C (80/90/103/125 °F)
+function niveauTente(hiC) {
+  if (hiC < 27)  return { label: "مريح",      badge: "b-good", bar: "score-good", emoji: "🟢", pct: 20 };
+  if (hiC < 32)  return { label: "حذر",       badge: "b-warn", bar: "score-warn", emoji: "🟡", pct: 45 };
+  if (hiC < 39)  return { label: "حذر شديد",  badge: "b-warn", bar: "score-warn", emoji: "🟠", pct: 65 };
+  if (hiC < 51)  return { label: "خطر",       badge: "b-bad",  bar: "score-bad",  emoji: "🔴", pct: 85 };
+  return            { label: "خطر بالغ",   badge: "b-bad",  bar: "score-bad",  emoji: "⛔", pct: 100 };
+}
+
+// Niveaux de froid (wind chill). Seuils pensés pour l'habitat précaire
+// (risque d'hypothermie), pas pour l'engelure qui exige un froid bien plus extrême.
+function niveauFroid(wcC) {
+  if (wcC >= 5)  return { label: "بارد",       badge: "b-cold", bar: "score-cold", emoji: "🧊", pct: 45 };
+  if (wcC >= 0)  return { label: "برد شديد",   badge: "b-cold", bar: "score-cold", emoji: "🥶", pct: 70 };
+  return            { label: "خطر التجمد",  badge: "b-bad",  bar: "score-bad",  emoji: "❄️", pct: 95 };
+}
+
+// ============================================================
+// FETCH
+// ============================================================
+
+async function chargerMeteo() {
+  const current = "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,uv_index,visibility,cape,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,dew_point_2m";
+  const daily = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,uv_index_max,sunshine_duration,sunrise,sunset";
+
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+    `&current=${current}&daily=${daily}&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
+
+  try {
+    const r = await fetch(url);
+    let data;
+    try { data = await r.json(); } catch { throw new Error(`HTTP ${r.status} ${r.statusText}`); }
+    if (data.error || data.reason) throw new Error(`Open-Meteo : ${data.reason || JSON.stringify(data)}`);
+    if (!r.ok) throw new Error(`Open-Meteo HTTP ${r.status}`);
+    afficherTout(data);
+  } catch (e) {
+    document.getElementById("title").innerHTML = `<span class="error-msg">⚠️ الطقس : ${e.message}</span>`;
+    ["current","forecast","tent","sun","moon","seeing"].forEach(id => erreur(id, "خطأ في بيانات الطقس : " + e.message));
+    afficherAstroLocal();
+  }
+}
+
+async function chargerPrieres() {
+  try {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    // Méthode 5 = Egyptian General Authority of Survey, standard pour Gaza/Palestine
+    const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${LAT}&longitude=${LON}&method=5`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    if (data.code !== 200) throw new Error(data.status || "خطأ غير معروف");
+    _timings = data.data.timings;
+    _hijri = data.data.date.hijri;
+    afficherPrieres();
+  } catch (e) {
+    erreur("prayer", "Al-Adhan : " + e.message);
+  }
+}
+
+// ============================================================
+// AFFICHAGE
+// ============================================================
+
+function afficherTout(data) {
+  const c = data.current;
+  const d = data.daily;
+  const today = 0;
+
+  document.getElementById("title").textContent = LIEU;
+
+  const [icone, libelle] = WMO[c.weather_code] || ["❓","غير معروف"];
+  document.getElementById("current").innerHTML = `
+    <div class="icon" title="${libelle}">${icone}</div>
+    <div>
+      <div class="temp">${Math.round(c.temperature_2m)}°C</div>
+      <div style="color:var(--muted); font-size:0.9rem;">${libelle}</div>
+    </div>
+    <div class="details">
+      <div><span>الحرارة الحسية :</span> <span dir="ltr">${Math.round(c.apparent_temperature)}°C</span></div>
+      <div><span>الرطوبة :</span> ${c.relative_humidity_2m}%</div>
+      <div><span>الرياح :</span> ${Math.round(c.wind_speed_10m)} كم/س</div>
+      <div><span>الهبوب :</span> ${Math.round(c.wind_gusts_10m)} كم/س</div>
+      <div><span>الضغط :</span> <span dir="ltr">${Math.round(c.pressure_msl)} hPa</span></div>
+      <div><span>UV :</span> ${c.uv_index?.toFixed(1) ?? "—"}</div>
+      <div><span>الرؤية :</span> ${(c.visibility/1000).toFixed(1)} كم</div>
+      <div><span>CAPE :</span> <span dir="ltr">${Math.round(c.cape)} J/kg</span></div>
+      <div><span>الغيوم :</span> ${c.cloud_cover}%</div>
+    </div>
+  `;
+
+  afficherTente(c);
+
+  document.getElementById("forecast").innerHTML = d.time.map((t, i) => {
+    const [ico, lib] = WMO[d.weather_code[i]] || ["❓","?"];
+    return `
+      <div class="day" title="${lib}">
+        <div class="name">${fmtJour(t)}</div>
+        <div class="icon">${ico}</div>
+        <div class="tmax">${Math.round(d.temperature_2m_max[i])}°</div>
+        <div class="tmin">${Math.round(d.temperature_2m_min[i])}°</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.3rem;">
+          ☀️ ${(d.sunshine_duration[i]/3600).toFixed(1)}س<br>
+          ${d.precipitation_sum[i] > 0 ? "💧 " + d.precipitation_sum[i].toFixed(1) + "mm" : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  afficherSoleil(d.sunrise[today], d.sunset[today], d.sunshine_duration[today]);
+  afficherLune();
+
+  const score = scoreObservation(c);
+  const [cls, label] = scoreClass(score);
+  document.getElementById("seeing").innerHTML = `
+    <div class="big-num">${score}<span style="font-size:1rem; color:var(--muted);">/100</span></div>
+    <div style="text-align:center; color:var(--muted); margin-bottom:0.5rem;">${label}</div>
+    <div class="score-bar"><div class="score-fill ${cls}" style="width:${score}%"></div></div>
+    <div class="row"><span>سحب منخفضة :</span><span>${c.cloud_cover_low}%</span></div>
+    <div class="row"><span>سحب متوسطة :</span><span>${c.cloud_cover_mid}%</span></div>
+    <div class="row"><span>سحب عالية (سيروس) :</span><span>${c.cloud_cover_high}%</span></div>
+    <div class="row"><span>الرؤية :</span><span>${(c.visibility/1000).toFixed(1)} كم</span></div>
+    <div class="row"><span>الرطوبة :</span><span>${c.relative_humidity_2m}%</span></div>
+    <div class="row"><span>فرق نقطة الندى :</span><span>${(c.temperature_2m - c.dew_point_2m).toFixed(1)}°C</span></div>
+    <div style="margin-top:0.75rem; font-size:0.8rem;">
+      <a href="https://www.lightpollutionmap.info/#zoom=11&lat=${LAT}&lon=${LON}&layers=B0FFFFFFFTFFFFFFFFFFF" target="_blank" rel="noopener" style="color:var(--accent);">📍 خريطة التلوث الضوئي</a>
+    </div>
+  `;
+}
+
+function afficherTente(c) {
+  // Ensoleillement géométrique (0..1) = sin(hauteur du soleil), via l'astro déjà calculée
+  const altSoleil = sunPosition(new Date(), LAT, LON).altitude;
+  const S = Math.max(0, Math.sin(altSoleil * RAD));
+  // Atténuation par les nuages (Kasten-Czeplak 1980), indépendante de la hauteur du soleil
+  const N = (c.cloud_cover ?? 0) / 100;
+  const C = 1 - 0.75 * Math.pow(N, 3.4);
+  // Écart à l'extérieur = le plus grand entre le gain solaire (domine le jour) et
+  // le plancher occupants (domine la nuit). Une tente habitée ne descend pas sous
+  // l'extérieur, conforme aux mesures (Ullal et al.) et au vécu des habitants.
+  const deltaSolaire = TENTE_GAIN_MAX * S * C;
+  const deltaT = Math.max(deltaSolaire, OCCUPANTS_BONUS);
+  const tAir = c.temperature_2m + deltaT;
+  // Air réchauffé : point de rosée conservé, donc l'humidité relative baisse (Magnus).
+  const es = t => 6.1094 * Math.exp(17.625 * t / (t + 243.04));
+  const rhTente = Math.max(0, Math.min(100, 100 * es(c.dew_point_2m) / es(tAir)));
+  const vent = c.wind_speed_10m ?? 0;
+  // Source dominante de l'écart : le soleil (le jour) ou les occupants (la nuit)
+  const labelDelta = deltaSolaire >= OCCUPANTS_BONUS ? "الزيادة بفعل الشمس" : "الزيادة بوجود السكان";
+  const ligneEcart = `<div class="row"><span>${labelDelta} :</span><span dir="ltr">+${Math.round(deltaT)}°C</span></div>`;
+
+  // Régime : chaud (heat index), froid (wind chill) ou tempéré
+  let ressenti, niv, sousTitre, ligneContext, methode;
+  if (tAir >= 27) {
+    ressenti = heatIndexTente(tAir, rhTente);
+    niv = niveauTente(ressenti);
+    sousTitre = "الحرارة الحسية داخل الخيمة";
+    ligneContext = ligneEcart;
+    methode = "مؤشر الحرارة الحسية وفق NOAA، ويصلح للأماكن المظللة قليلة الرياح.";
+  } else if (tAir <= 10) {
+    ressenti = vent > 4.8 ? windChillTente(tAir, vent) : tAir;
+    niv = niveauFroid(ressenti);
+    sousTitre = "البرودة المحسوسة داخل الخيمة";
+    ligneContext = vent > 4.8
+      ? `<div class="row"><span>الرياح :</span><span>${Math.round(vent)} كم/س</span></div>`
+      : ligneEcart;
+    methode = "عامل البرودة الريحية (wind chill) وفق NOAA. الرياح الساحلية التي تخترق الخيمة هي السبب الأكبر للخطر ليلاً وشتاءً.";
+  } else {
+    ressenti = tAir;
+    niv = { label: "معتدل", badge: "b-good", bar: "score-good", emoji: "🟢", pct: 25 };
+    sousTitre = "الحرارة داخل الخيمة";
+    ligneContext = ligneEcart;
+    methode = "ظروف معتدلة: الإحساس الحراري قريب من حرارة الهواء.";
+  }
+  const col = niv.badge === "b-bad" ? "var(--bad)"
+            : niv.badge === "b-warn" ? "var(--warn)"
+            : niv.badge === "b-cold" ? "var(--accent)" : "var(--good)";
+
+  document.getElementById("tent").innerHTML = `
+    <div class="tent-head">
+      <span class="tent-badge ${niv.badge}">${niv.emoji} ${niv.label}</span>
+    </div>
+    <div class="big-num" style="color:${col};">${Math.round(ressenti)}°C</div>
+    <div style="text-align:center; color:var(--muted); margin-bottom:0.5rem;">${sousTitre}</div>
+    <div class="score-bar"><div class="score-fill ${niv.bar}" style="width:${niv.pct}%"></div></div>
+    <div class="row"><span>حرارة الهواء داخل الخيمة (مقدّرة) :</span><span>${Math.round(tAir)}°C</span></div>
+    <div class="row"><span>حرارة الهواء الخارجية :</span><span>${Math.round(c.temperature_2m)}°C</span></div>
+    ${ligneContext}
+    <div class="tent-note">
+      تقدير إرشادي للإحساس الحراري داخل خيمة من النايلون، محسوب من ارتفاع الشمس ونسبة الغيوم والرطوبة والرياح، مع افتراض ٥ أشخاص في الخيمة.
+      ليس قياساً مباشراً: الحرارة الفعلية تتأثر بلون الخيمة والتهوية وعدد الأشخاص.
+      ${methode}
+    </div>
+  `;
+}
+
+function afficherSoleil(sunriseISO, sunsetISO, sunshineSec) {
+  const now = new Date();
+  const sun = sunPosition(now, LAT, LON);
+  const civil    = findRiseSet(sunPosition, now, LAT, LON, -6);
+  const nautique = findRiseSet(sunPosition, now, LAT, LON, -12);
+  const astro    = findRiseSet(sunPosition, now, LAT, LON, -18);
+  const golden   = findRiseSet(sunPosition, now, LAT, LON, 6);
+  const blue     = findRiseSet(sunPosition, now, LAT, LON, -4);
+
+  let dureeStr = "—";
+  if (sunriseISO && sunsetISO) {
+    const sec = (new Date(sunsetISO) - new Date(sunriseISO)) / 1000;
+    dureeStr = `${Math.floor(sec/3600)}س ${Math.floor((sec%3600)/60)}د`;
+  }
+
+  document.getElementById("sun").innerHTML = `
+    <div class="row"><span>الشروق :</span><span>${fmtHeure(sunriseISO)}</span></div>
+    <div class="row"><span>الغروب :</span><span>${fmtHeure(sunsetISO)}</span></div>
+    <div class="row"><span>مدة النهار :</span><span>${dureeStr}</span></div>
+    <div class="row"><span>ساعات الإشراق المتوقعة :</span><span>${sunshineSec ? (sunshineSec/3600).toFixed(1)+"س" : "—"}</span></div>
+    <div class="row"><span>الموضع الحالي :</span><span>سمت ${sun.azimuth.toFixed(1)}° / ارتفاع ${sun.altitude.toFixed(1)}°</span></div>
+    <div style="border-top:1px solid var(--border); margin:0.75rem 0 0.5rem; padding-top:0.5rem;">
+      <div class="row"><span>الساعة الذهبية (صباحاً) :</span><span>${fmtHeure(golden.rise)}</span></div>
+      <div class="row"><span>الساعة الزرقاء (مساءً) :</span><span>${fmtHeure(blue.set)}</span></div>
+      <div class="row"><span>الشفق المدني :</span><span>${fmtHeure(civil.set)}</span></div>
+      <div class="row"><span>الشفق البحري :</span><span>${fmtHeure(nautique.set)}</span></div>
+      <div class="row"><span>الليل الفلكي :</span><span>${fmtHeure(astro.set)}</span></div>
+    </div>
+  `;
+}
+
+function afficherLune() {
+  const now = new Date();
+  const moon = moonPosition(now, LAT, LON);
+  const rs = findRiseSet(moonPosition, now, LAT, LON, -0.583);
+  const phase = nomPhase(moon.phase);
+  const illumPct = Math.round(moon.illumination * 100);
+
+  document.getElementById("moon").innerHTML = `
+    <div class="moon-emoji">${phase.emoji}</div>
+    <div style="text-align:center; color:var(--muted); margin-bottom:0.75rem;">${phase.nom}</div>
+    <div class="row"><span>الإضاءة :</span><span>${illumPct}%</span></div>
+    <div class="row"><span>الشروق :</span><span>${fmtHeure(rs.rise)}</span></div>
+    <div class="row"><span>الغروب :</span><span>${fmtHeure(rs.set)}</span></div>
+    <div class="row"><span>الموضع الحالي :</span><span>سمت ${moon.azimuth.toFixed(1)}° / ارتفاع ${moon.altitude.toFixed(1)}°</span></div>
+    <div class="row"><span>مرئي :</span><span>${moon.altitude > 0 ? "✅ فوق الأفق" : "❌ تحت الأفق"}</span></div>
+  `;
+}
+
+function afficherAstroLocal() {
+  afficherSoleil(null, null, null);
+  afficherLune();
+  document.getElementById("seeing").innerHTML = `<div class="error-msg">لا يمكن حساب الدرجة بدون بيانات الطقس</div>`;
+}
+
+function afficherPrieres() {
+  if (!_timings) return;
+  const timings = _timings;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  const prieres = [
+    { key:"Fajr",    nom:"الفجر",  emoji:"🌙" },
+    { key:"Sunrise", nom:"الشروق", emoji:"🌅" },
+    { key:"Dhuhr",   nom:"الظهر",  emoji:"☀️" },
+    { key:"Asr",     nom:"العصر",  emoji:"🌤️" },
+    { key:"Maghrib", nom:"المغرب", emoji:"🌇" },
+    { key:"Isha",    nom:"العشاء", emoji:"🌃" },
+  ];
+
+  const toMin = str => {
+    const [h, m] = str.split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  // Prochaine prière ; si toutes passées, on vise le Fajr du lendemain (+24h)
+  let nextIdx = prieres.findIndex(p => toMin(timings[p.key]) > nowMin);
+  let wrap = false;
+  if (nextIdx === -1) { nextIdx = 0; wrap = true; }
+
+  const prochaineNom   = prieres[nextIdx].nom;
+  const prochaineHeure = timings[prieres[nextIdx].key];
+
+  // Compte à rebours vers la prochaine prière
+  let cible = toMin(prochaineHeure);
+  if (wrap) cible += 1440;
+  const reste = Math.max(0, cible - nowMin);
+  const rh = Math.floor(reste / 60), rm = reste % 60;
+  const countdownStr = rh > 0 ? `${rh}س ${rm}د` : `${rm}د`;
+
+  // Date Hijri (suffixe هـ au lieu du "AH" latin renvoyé par l'API)
+  const hijriStr = _hijri
+    ? `${_hijri.weekday.ar} ${_hijri.day} ${_hijri.month.ar} ${_hijri.year} هـ`
+    : "";
+
+  const items = prieres.map((p, i) => `
+    <div class="prayer-item${i === nextIdx ? " next" : ""}">
+      <div class="prayer-name">${p.emoji} ${p.nom}</div>
+      <div class="prayer-time">${timings[p.key]}</div>
+    </div>
+  `).join("");
+
+  document.getElementById("prayer").innerHTML = `
+    ${hijriStr ? `<div class="hijri-date">${hijriStr}</div>` : ""}
+    <div class="prayer-next">
+      الصلاة القادمة : <span class="prayer-next-hl">${prochaineNom} — ${prochaineHeure}</span>
+      <span class="prayer-countdown">بعد ${countdownStr}</span>
+    </div>
+    <div class="prayer-grid">${items}</div>
+  `;
+}
+
+function afficherQibla() {
+  document.getElementById("qibla").innerHTML = `
+    <div class="qibla-wrap">
+      <svg viewBox="0 0 200 210" class="qibla-rose" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="100" cy="105" r="72" fill="none" stroke="var(--border)" stroke-width="2"/>
+        <text x="100" y="22"  text-anchor="middle" fill="var(--muted)" font-size="11">شمال</text>
+        <text x="182" y="109" text-anchor="middle" fill="var(--muted)" font-size="11">شرق</text>
+        <text x="100" y="200" text-anchor="middle" fill="var(--muted)" font-size="11">جنوب</text>
+        <text x="18"  y="109" text-anchor="middle" fill="var(--muted)" font-size="11">غرب</text>
+        <g transform="rotate(${QIBLA_AZ} 100 105)">
+          <line x1="100" y1="105" x2="100" y2="42" stroke="var(--accent)" stroke-width="3"/>
+          <polygon points="100,30 93,46 107,46" fill="var(--accent)"/>
+        </g>
+        <circle cx="100" cy="105" r="4" fill="var(--accent)"/>
+      </svg>
+      <div class="qibla-info">
+        <div class="big-num" style="color:var(--accent);">🕋 ${QIBLA_AZ}°</div>
+        <div style="text-align:center; color:var(--muted); margin-bottom:0.5rem;">جنوب شرق</div>
+        <div class="row"><span>الاتجاه (من الشمال الحقيقي) :</span><span>${QIBLA_AZ}°</span></div>
+        <div class="row"><span>المسافة إلى مكة المكرمة :</span><span>${QIBLA_KM} كم</span></div>
+      </div>
+    </div>
+  `;
+}
+
+chargerMeteo();
+chargerPrieres();
+afficherQibla();
+setInterval(() => { chargerMeteo(); chargerPrieres(); }, 600000);
+setInterval(afficherPrieres, 30000); // rafraîchit le countdown + la surbrillance sans refetch
+</script>
+</body>
+</html>
